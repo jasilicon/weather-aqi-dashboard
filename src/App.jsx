@@ -1,122 +1,132 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
-
+import { useState, useEffect } from 'react';
+const QUICK_CITIES = ["Bengaluru","Coimbatore","Chennai","Delhi","Mumbai"];
 function App() {
-  const [count, setCount] = useState(0)
+  const [query,setQuery] = useState("");
+  const [selectedCity, setSelectedCity] = useState('');
+  const [location, setLocation] = useState(null);
+  const [weather, setWeather] = useState(null);
+  const [aqi, setAqi] = useState(null);
+  
+  useEffect(()=>{
+      if(!selectedCity) {
+        setLocation(null);
+        setWeather(null);
+        setAqi(null);
+        return;
+      }
+
+      async function fetchData() {
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(selectedCity)}&count=1&language=en&format=json`;
+        const response = await fetch(url);
+        const data = await response.json();
+        const firstMatch = data.results?.[0];
+        if(!firstMatch){
+          setLocation(null);
+          setWeather(null);
+          setAqi(null);
+        }
+        const {latitude, longitude} = firstMatch;
+        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`;
+        const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&current=us_aqi,pm2_5`;
+        const [weatherRes, aqiRes] = await Promise.all([
+          fetch(weatherUrl),
+          fetch(aqiUrl),
+        ]);
+        const [weatherData, aqiData] = await Promise.all([
+        weatherRes.json(),
+        aqiRes.json(),
+      ]);
+
+      setLocation(firstMatch);
+      setWeather(weatherData.current);
+      setAqi(aqiData.current);
+
+      }
+
+      fetchData();
+
+  },[selectedCity]);
+
+  function handleSubmit(e){
+    e.preventDefault();
+    const cleaned = query.trim();
+    if(!cleaned) {
+      setSelectedCity("");
+      return};
+    setSelectedCity(cleaned);
+  }
+  function handleQuickPick(city){
+    setQuery(city);
+    setSelectedCity(city);
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+
+  <main className='min-h-screen flex items-center justify-center '>
+    <div className='bg-slate-900 rounded-2xl border border-slate-200 p-8 text-center space-y-4'>
+      <h1 className='text-3xl font-bold text-sky-400'>
+        Weather &amp; AQI Dashboard
+      </h1>
+      <form className="flex gap-2" onSubmit={handleSubmit}>
+        <input type="text"
+          value={query}
+          onChange={(e)=>setQuery(e.target.value)}
+          placeholder='Type a city name.. '
+          className='flex-1 border border-slate-400 p-3 rounded-xl'
+          />
+        <button type='submit'
+        className='bg-sky-500 px-3 py-2 rounded-xl hover:bg-sky-400 text-slate-950 cursor-pointer font-semibold'
         >
-          Count is {count}
+          Search
         </button>
-      </section>
+      </form>
+      <div className='flex justify-center gap-2'>
+        {QUICK_CITIES.map((city)=>(
+          <button
+            key={city}
+            type="button"
+            onClick={()=>handleQuickPick(city)}
+            className='bg-slate-950 text-slate-300 border-slate-700 px-3 py-1 rounded-full text-sm border hover:border-sky-400 '
+              >
+             {city}
+          </button>
+        ))}
+      </div>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
-}
+      <div>
+        {location && weather && aqi ? (
+         <div>
+          <div>
+              <h2>
+                {location.name}, {location.admin1} 
+              </h2>
+              <p>
+                {location.country}
+              </p>
+          </div>
+          <div>
+            <div>
+              <p>Temperature</p>
+              <p>{weather.temperature_2m}</p>
+              <p>Humidity: {weather.relative_humidity_2m}</p>
+              <p>Wind: {weather.wind_speed_10km}</p>
+            </div>
+            <div>
+              <p>Air Quality Index AQI</p>
+              <p>{aqi.us_aqi}</p>
+              <p>PM2.5: {aqi.pm2_5}</p>
+            </div>
+          </div>
+         </div>
+              ) : (
+          <div>
+            {selectedCity ? `No city found for "${selectedCity}"` : `No city searched yet!`}
+          </div>
+        )}
+      </div>
+    </div>
+  </main>
+  
+)}
 
 export default App
