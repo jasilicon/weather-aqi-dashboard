@@ -93,35 +93,46 @@ function App() {
         ))}
       </div>
 
-      <div>
+      <div className='pt-2'>
         {location && weather && aqi ? (
-         <div>
+         <div className='space-y-4'>
           <div>
-              <h2>
+              <h2 className='text-xl font-bold text-slate-100'>
                 {location.name}, {location.admin1} 
               </h2>
-              <p>
+              <p className='text-xs text-slate-400'>
                 {location.country}
               </p>
           </div>
           <div>
-            <div>
-              <p>Temperature</p>
-              <p>{weather.temperature_2m}</p>
-              <p>Humidity: {weather.relative_humidity_2m}</p>
-              <p>Wind: {weather.wind_speed_10km}</p>
+            <div className='bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1'>
+              <p className='text-xs text-slate-400 uppercase tracking-wider'>
+                Temperature
+                </p>
+              <p className='text-3xl text-sky-400 font-bold'>
+                {weather.temperature_2m}
+                </p>
+              <p className='text-xs text-slate-400 pt-1'>
+                Humidity: {weather.relative_humidity_2m}%
+                </p>
+              <p className='text-xs text-slate-400'>
+                Wind: {weather.wind_speed_10m} km/h
+                </p>
             </div>
-            <div>
-              <p>Air Quality Index AQI</p>
-              <p>{aqi.us_aqi}</p>
-              <p>PM2.5: {aqi.pm2_5}</p>
+            <div className='bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1'>
+              <p className='text-xs text-slate-400 uppercase tracking-wider'>
+                Air Quality Index AQI</p>
+              <p className='text-3xl text-emerald-400 font-bold'>
+                {aqi.us_aqi}</p>
+              <p className='text-xs text-slate-400'>
+                PM2.5: {aqi.pm2_5} µg/m³</p>
             </div>
           </div>
          </div>
               ) : (
-          <div>
+          <p className='text-slate-500'>
             {selectedCity ? `No city found for "${selectedCity}"` : `No city searched yet!`}
-          </div>
+          </p>
         )}
       </div>
     </div>
