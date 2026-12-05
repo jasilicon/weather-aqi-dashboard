@@ -1,5 +1,57 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy } from 'react';
 const QUICK_CITIES = ["Bengaluru","Coimbatore","Chennai","Delhi","Mumbai"];
+
+function getAqiInfo(score){
+  if(score==null){
+    return{
+      label: "Unavailable",
+      textColor:"text-slate-400",
+      badgetStyle:"bg-slate-800 text-slate-300 border-slate-700"
+    };
+  }
+  if(score<=50){
+    return{
+      label:"Good",
+      textColor:"text-emerald-400",
+      badgetStyle:"bg-emerald-500 text-emerald-300 border-emerald-500"
+    };
+  }
+  if(score<=100){
+    return{
+      label:"Moderate",
+      textColor:"text-yellow-400",
+      badgetStyle:"bg-yellow-500 text-yellow-500 border-yellow-500"
+    };
+  }
+  if(score<=150){
+    return{
+      label:"Unhealthy (Sensitive)",
+      textColor:"text-orange-400",
+      badgetStyle:"bg-orange-500 text-orange-300 border-orange-500"
+    };
+  }
+  if(score<=200){
+    return{
+      label:"Unhealthy",
+      textColor:"text-rose-400",
+      badgetStyle:"bg-rose-500 text-rose-300 border-rose-300"
+    };
+  }
+  if(score<=300){
+    return{
+      label:"Very Unhealthy",
+      textColor:"text-purple-400",
+      badgetStyle:"bg-purple-500 text-purple-300 border-purple-300"
+    };
+  }
+
+  return{
+    label:"Hazardous",
+    textColor:"text-red-400",
+    badgetStyle:"bg-red-500 text-red-300 border-red-300"
+  };
+}
+
 function App() {
   const [query,setQuery] = useState("");
   const [selectedCity, setSelectedCity] = useState('');
@@ -8,6 +60,8 @@ function App() {
   const [aqi, setAqi] = useState(null);
   const [status, setStatus] = useState("empty");
   const [errorMessage, setErrorMessage] = useState("");
+
+  const [retryCount, setRetryCount] = useState(0);
   
   useEffect(()=>{
       if(!selectedCity) {
@@ -18,6 +72,7 @@ function App() {
         setAqi(null);
         return;
       }
+    // console.log(retryCount);
 
       async function fetchData() {
 
@@ -26,12 +81,13 @@ function App() {
         try {
             const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(selectedCity)}&count=1&language=en&format=json`;
             const response = await fetch(url);
+            if(!response.ok){
+              throw new Error("Could not reach the location server");
+            }
             const data = await response.json();
             const firstMatch = data.results?.[0];
             if(!firstMatch){
-              setLocation(null);
-              setWeather(null);
-              setAqi(null);
+              throw new Error(`No city found matching ${selectedCity}.`);
             }
             const {latitude, longitude} = firstMatch;
             const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`;
@@ -40,6 +96,10 @@ function App() {
               fetch(weatherUrl),
               fetch(aqiUrl),
             ]);
+
+            if(!weatherRes.ok && !aqiRes.ok){
+              throw new Error("Weather or AQI server is temporarily unavailable.");
+            }
             const [weatherData, aqiData] = await Promise.all([
             weatherRes.json(),
             aqiRes.json(),
@@ -58,7 +118,7 @@ function App() {
 
       fetchData();
 
-  },[selectedCity]);
+  },[selectedCity, retryCount]);
 
   function handleSubmit(e){
     e.preventDefault();
@@ -115,8 +175,16 @@ function App() {
           )}
         {status==='error' && (
           <div  className='bg-rose-950/40 border border-rose-800 rounded-xl p-6 space-y-1'>
+            <div>
               <p className='text-rose-400 font-semibold'>Something went wrong</p>
               <p className='text-sm text-rose-200'>{errorMessage}</p>
+            </div>
+            <button type='button' 
+            onClick={()=>setRetryCount((c)=>c+1)}
+            className='text-sm bg-rose-500 hover:bg-rose-400 text-slate-950 font-semibold rounded-lg px-4 py-2 cursor-pointer'
+            >
+              Try Again
+            </button>
           </div>
           )}
         {status==='loading' && (
