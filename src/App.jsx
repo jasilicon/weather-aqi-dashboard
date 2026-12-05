@@ -13,42 +13,42 @@ function getAqiInfo(score){
     return{
       label:"Good",
       textColor:"text-emerald-400",
-      badgetStyle:"bg-emerald-500 text-emerald-300 border-emerald-500"
+      badgetStyle:"bg-emerald-500/15 text-emerald-300 border-emerald-500"
     };
   }
   if(score<=100){
     return{
       label:"Moderate",
       textColor:"text-yellow-400",
-      badgetStyle:"bg-yellow-500 text-yellow-500 border-yellow-500"
+      badgetStyle:"bg-yellow-500/15 text-yellow-500 border-yellow-500"
     };
   }
   if(score<=150){
     return{
       label:"Unhealthy (Sensitive)",
       textColor:"text-orange-400",
-      badgetStyle:"bg-orange-500 text-orange-300 border-orange-500"
+      badgetStyle:"bg-orange-500/15 text-orange-300 border-orange-500"
     };
   }
   if(score<=200){
     return{
       label:"Unhealthy",
       textColor:"text-rose-400",
-      badgetStyle:"bg-rose-500 text-rose-300 border-rose-300"
+      badgetStyle:"bg-rose-500/15 text-rose-300 border-rose-300"
     };
   }
   if(score<=300){
     return{
       label:"Very Unhealthy",
       textColor:"text-purple-400",
-      badgetStyle:"bg-purple-500 text-purple-300 border-purple-300"
+      badgetStyle:"bg-purple-500/15 text-purple-300 border-purple-300"
     };
   }
 
   return{
     label:"Hazardous",
     textColor:"text-red-400",
-    badgetStyle:"bg-red-500 text-red-300 border-red-300"
+    badgetStyle:"bg-red-500/15 text-red-300 border-red-300"
   };
 }
 
@@ -132,7 +132,7 @@ function App() {
     setQuery(city);
     setSelectedCity(city);
   }
-
+  const aqiInfo = getAqiInfo(aqi?.us_aqi);
   return (
 
   <main className='min-h-screen flex items-center justify-center '>
@@ -188,9 +188,25 @@ function App() {
           </div>
           )}
         {status==='loading' && (
-          <div  className='bg-slate-950 border border-slate-800 rounded-xl p-6' >
-            <p className='text-sky-400 font-semibold animate-pulse'>Fetching live weather &amp; AQI for {selectedCity}</p>
-            <p className='text-xs text-slate-500'>Connecting to Open-Meteo servers</p>
+          <div className='space-y-4 animate-pulse'>
+            <div className='space-y-2 flex flex-col items-center'>
+              <div className='h-6 w-44 bg-slate-800 rounded-lg'></div>
+              <div className='h-3 w-20 bg-slate-800 rounded'></div>
+            </div>
+            <div className='grid grid-cols-2 gap-3'>
+              <div  className='bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3' >
+                <div className='h-3 w-20 bg-slate-800 rounded'></div>
+                <div className='h-8 w-24 bg-slate-800 rounded-lg'></div>
+                <div className='h-3 w-28 bg-slate-800 rounded'></div>
+                <div className='h-3 w-24 bg-slate-800 rounded'></div>
+              </div>
+              <div  className='bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3' >
+                <div className='h-3 w-24 bg-slate-800 rounded'></div>
+                <div className='h-8 w-16 bg-slate-800 rounded-lg'></div>
+                <div className='h-3 w-24 bg-slate-800 rounded-full'></div>
+                <div className='h-3 w-28 bg-slate-800 rounded'></div>
+              </div>
+            </div>
           </div>
         )}
         {status==="success" && location && weather && aqi && (
@@ -221,8 +237,13 @@ function App() {
             <div className='bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1'>
               <p className='text-xs text-slate-400 uppercase tracking-wider'>
                 Air Quality Index AQI</p>
-              <p className='text-3xl text-emerald-400 font-bold'>
-                {aqi.us_aqi}</p>
+
+              <p className={`text-3xl text-emerald-400 font-bold ${aqiInfo.textColor}`}>
+                {aqi.us_aqi ?? "N/A"}</p>
+
+              <span className={`inline-block text-xs font-medium px-2.5 py-0.5 rounded-full border ${aqiInfo.badgetStyle}`}>
+                {aqiInfo.label}
+              </span>
               <p className='text-xs text-slate-400'>
                 PM2.5: {aqi.pm2_5} µg/m³</p>
             </div>
