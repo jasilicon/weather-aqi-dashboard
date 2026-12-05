@@ -6,9 +6,13 @@ function App() {
   const [location, setLocation] = useState(null);
   const [weather, setWeather] = useState(null);
   const [aqi, setAqi] = useState(null);
+  const [status, setStatus] = useState("empty");
+  const [errorMessage, setErrorMessage] = useState("");
   
   useEffect(()=>{
       if(!selectedCity) {
+        setStatus("empty");
+        setErrorMessage("");
         setLocation(null);
         setWeather(null);
         setAqi(null);
@@ -16,30 +20,39 @@ function App() {
       }
 
       async function fetchData() {
-        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(selectedCity)}&count=1&language=en&format=json`;
-        const response = await fetch(url);
-        const data = await response.json();
-        const firstMatch = data.results?.[0];
-        if(!firstMatch){
-          setLocation(null);
-          setWeather(null);
-          setAqi(null);
-        }
-        const {latitude, longitude} = firstMatch;
-        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`;
-        const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&current=us_aqi,pm2_5`;
-        const [weatherRes, aqiRes] = await Promise.all([
-          fetch(weatherUrl),
-          fetch(aqiUrl),
-        ]);
-        const [weatherData, aqiData] = await Promise.all([
-        weatherRes.json(),
-        aqiRes.json(),
-      ]);
 
-      setLocation(firstMatch);
-      setWeather(weatherData.current);
-      setAqi(aqiData.current);
+        setStatus("loading");
+        setErrorMessage("");
+        try {
+            const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(selectedCity)}&count=1&language=en&format=json`;
+            const response = await fetch(url);
+            const data = await response.json();
+            const firstMatch = data.results?.[0];
+            if(!firstMatch){
+              setLocation(null);
+              setWeather(null);
+              setAqi(null);
+            }
+            const {latitude, longitude} = firstMatch;
+            const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`;
+            const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&current=us_aqi,pm2_5`;
+            const [weatherRes, aqiRes] = await Promise.all([
+              fetch(weatherUrl),
+              fetch(aqiUrl),
+            ]);
+            const [weatherData, aqiData] = await Promise.all([
+            weatherRes.json(),
+            aqiRes.json(),
+          ]);
+
+            setLocation(firstMatch);
+            setWeather(weatherData.current);
+            setAqi(aqiData.current);
+            setStatus("success");
+        } catch (error) {
+            setStatus("error");
+            setErrorMessage(error.message || "Something went wrong. Please try again.");
+        }
 
       }
 
@@ -94,7 +107,25 @@ function App() {
       </div>
 
       <div className='pt-2'>
-        {location && weather && aqi ? (
+        {status==='empty' && (
+          <div className='bg-slate-950 border border-slate-800 rounded-xl p-6' >
+            <p>No city selected yet.</p>
+            <p>Search any city above or tap a quick-pick button to start.</p>
+          </div>
+          )}
+        {status==='error' && (
+          <div  className='bg-rose-950/40 border border-rose-800 rounded-xl p-6 space-y-1'>
+              <p className='text-rose-400 font-semibold'>Something went wrong</p>
+              <p className='text-sm text-rose-200'>{errorMessage}</p>
+          </div>
+          )}
+        {status==='loading' && (
+          <div  className='bg-slate-950 border border-slate-800 rounded-xl p-6' >
+            <p className='text-sky-400 font-semibold animate-pulse'>Fetching live weather &amp; AQI for {selectedCity}</p>
+            <p className='text-xs text-slate-500'>Connecting to Open-Meteo servers</p>
+          </div>
+        )}
+        {status==="success" && location && weather && aqi && (
          <div className='space-y-4'>
           <div>
               <h2 className='text-xl font-bold text-slate-100'>
@@ -129,10 +160,6 @@ function App() {
             </div>
           </div>
          </div>
-              ) : (
-          <p className='text-slate-500'>
-            {selectedCity ? `No city found for "${selectedCity}"` : `No city searched yet!`}
-          </p>
         )}
       </div>
     </div>
