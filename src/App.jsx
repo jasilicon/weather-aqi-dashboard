@@ -63,6 +63,7 @@ function App() {
 
   const [retryCount, setRetryCount] = useState(0);
   
+  
   useEffect(()=>{
       if(!selectedCity) {
         setStatus("empty");
@@ -73,6 +74,8 @@ function App() {
         return;
       }
     // console.log(retryCount);
+      const controller = new AbortController();
+      const { signal } = controller;
 
       async function fetchData() {
 
@@ -80,10 +83,12 @@ function App() {
         setErrorMessage("");
         try {
             const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(selectedCity)}&count=1&language=en&format=json`;
-            const response = await fetch(url);
+            
+            const response = await fetch(url, { signal });
             if(!response.ok){
               throw new Error("Could not reach the location server");
             }
+
             const data = await response.json();
             const firstMatch = data.results?.[0];
             if(!firstMatch){
@@ -93,8 +98,8 @@ function App() {
             const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`;
             const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&current=us_aqi,pm2_5`;
             const [weatherRes, aqiRes] = await Promise.all([
-              fetch(weatherUrl),
-              fetch(aqiUrl),
+              fetch(weatherUrl, { signal }),
+              fetch(aqiUrl, {  signal }),
             ]);
 
             if(!weatherRes.ok && !aqiRes.ok){
@@ -110,6 +115,9 @@ function App() {
             setAqi(aqiData.current);
             setStatus("success");
         } catch (error) {
+          if(error.name == "AbortError"){
+            return;
+          }
             setStatus("error");
             setErrorMessage(error.message || "Something went wrong. Please try again.");
         }
@@ -117,6 +125,10 @@ function App() {
       }
 
       fetchData();
+
+      return ()=>{
+        controller.abort();
+      };
 
   },[selectedCity, retryCount]);
 
