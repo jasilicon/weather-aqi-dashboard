@@ -1,5 +1,6 @@
-import { useState, useEffect, lazy } from 'react';
+import { useState, useEffect} from 'react';
 const QUICK_CITIES = ["Bengaluru","Coimbatore","Chennai","Delhi","Mumbai"];
+const STORAGE_KEY = "weather_saved_cities";
 
 function getAqiInfo(score){
   if(score==null){
@@ -63,7 +64,20 @@ function App() {
 
   const [retryCount, setRetryCount] = useState(0);
   
-  
+  const [activeTab, setActiveTab] = useState("overview");
+  const [savedCities, setSavedCities] = useState(()=>{
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved? JSON.parse(saved) : [];
+    } catch {
+      return[];
+    }
+  });
+
+  useEffect(()=>{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedCities));
+  },[savedCities]);
+
   useEffect(()=>{
       if(!selectedCity) {
         setStatus("empty");
@@ -95,14 +109,16 @@ function App() {
               throw new Error(`No city found matching ${selectedCity}.`);
             }
             const {latitude, longitude} = firstMatch;
-            const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`;
-            const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&current=us_aqi,pm2_5`;
+            
+            const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m`;
+            const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&current=us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone`;
+            
             const [weatherRes, aqiRes] = await Promise.all([
               fetch(weatherUrl, { signal }),
               fetch(aqiUrl, {  signal }),
             ]);
 
-            if(!weatherRes.ok && !aqiRes.ok){
+            if(!weatherRes.ok || !aqiRes.ok){
               throw new Error("Weather or AQI server is temporarily unavailable.");
             }
             const [weatherData, aqiData] = await Promise.all([
@@ -144,11 +160,27 @@ function App() {
     setQuery(city);
     setSelectedCity(city);
   }
+
+  const isSaved = location ? savedCities.includes(location.name) : false;
+
+  function handleToggleSave(){
+    if(!location) return;
+    const cityName = location.name;
+    if(savedCities.includes(cityName)){
+      setSavedCities(savedCities.filter((city)=> city != cityName));
+    }else{
+      setSavedCities([cityName, ...savedCities]);
+    }
+  }
+  function handleRemoveSaved(cityToRemove){
+    setSavedCities(savedCities.filter((city)=>city !== cityToRemove));
+  }
+
   const aqiInfo = getAqiInfo(aqi?.us_aqi);
   return (
 
-  <main className='min-h-screen flex items-center justify-center '>
-    <div className='bg-slate-900 rounded-2xl border border-slate-200 p-8 text-center space-y-4'>
+  <main className='min-h-screen flex items-center justify-center p-4'>
+    <div className='w-full max-w-lg bg-slate-900 rounded-2xl border border-slate-200 p-8 text-center space-y-4'>
       <h1 className='text-3xl font-bold text-sky-400'>
         Weather &amp; AQI Dashboard
       </h1>
@@ -165,7 +197,7 @@ function App() {
           Search
         </button>
       </form>
-      <div className='flex justify-center gap-2'>
+      <div className='flex justify-center gap-2 flex-wrap'>
         {QUICK_CITIES.map((city)=>(
           <button
             key={city}
@@ -177,6 +209,36 @@ function App() {
           </button>
         ))}
       </div>
+      { savedCities.length > 0 && (
+        <div className='space-y-2'>
+          <p className='text-xs tracking-wider text-slate-400 uppercase'
+          >
+            Saved Cities</p>
+          <div className='flex justify-center gap-2 flex-wrap'>
+            {savedCities.map((city) => (
+            <div key={city}
+            className='flex items-center gap-1.5 bg-sky-500/10 border border-sky-500/30 text-sky-300 rounded-full px-3 py-1 text-sm '
+            >
+              <button
+              type='button'
+              onClick={()=>handleQuickPick(city)}
+              className='hover:underline cursor-pointer'
+              >
+                {city}
+              </button>
+              <button
+              type='button'
+              onClick={()=>handleRemoveSaved(city)}
+              className='text-slate-400 font-bold hover:text-rose-500 cursor-pointer'
+
+              >
+                X
+              </button>
+            </div>
+            ))}
+          </div>
+        </div>
+        )}
 
       <div className='pt-2'>
         {status==='empty' && (
@@ -231,35 +293,112 @@ function App() {
                 {location.country}
               </p>
           </div>
-          <div>
-            <div className='bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1'>
-              <p className='text-xs text-slate-400 uppercase tracking-wider'>
-                Temperature
-                </p>
-              <p className='text-3xl text-sky-400 font-bold'>
-                {weather.temperature_2m}
-                </p>
-              <p className='text-xs text-slate-400 pt-1'>
-                Humidity: {weather.relative_humidity_2m}%
-                </p>
-              <p className='text-xs text-slate-400'>
-                Wind: {weather.wind_speed_10m} km/h
-                </p>
-            </div>
-            <div className='bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1'>
-              <p className='text-xs text-slate-400 uppercase tracking-wider'>
-                Air Quality Index AQI</p>
 
-              <p className={`text-3xl text-emerald-400 font-bold ${aqiInfo.textColor}`}>
-                {aqi.us_aqi ?? "N/A"}</p>
+          <button
+          type='button'
+          onClick={handleToggleSave}
+          className={`border cursor-pointer rounded-lg text-xs px-3 py-1.5 font-semibold
+            ${
+              isSaved ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+              : "bg-slate-950 border-slate-700 text-slate-300 hover:border-sky-400"
+            }`}
+          >
+            {isSaved ? "Saved" : "Save City"}
+          </button>
 
-              <span className={`inline-block text-xs font-medium px-2.5 py-0.5 rounded-full border ${aqiInfo.badgetStyle}`}>
-                {aqiInfo.label}
-              </span>
-              <p className='text-xs text-slate-400'>
-                PM2.5: {aqi.pm2_5} µg/m³</p>
-            </div>
+          <div className='grid grid-cols-2 bg-slate-950 p-1 rounded rounded-xl border border-slate-800'>
+            <button
+            type='button'
+            onClick={()=>setActiveTab("overview")}
+            className={`font-semibold cursor-pointer text-sm rounded-lg
+              ${activeTab==="overview"?'bg-sky-500 text-slate-950':'text-slate-400 hover:text-slate-200'}
+              `}
+            >
+              Overview
+            </button>
+            <button
+            type='button'
+            onClick={()=>setActiveTab("aqi")}
+            className={`font-semibold cursor-pointer text-sm rounded-lg
+              ${activeTab==="aqi"?'bg-sky-500 text-slate-950':'text-slate-400 hover:text-slate-200'}
+              `}
+            >
+              AQI Breakdown
+            </button>
           </div>
+          
+          {activeTab==="overview" && (
+            <div className='grid grid-cols-2 gap-3 text-left'>
+              <div className='bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1'>
+                <p className='text-xs text-slate-400 uppercase tracking-wider'>
+                  Temperature
+                  </p>
+                <p className='text-3xl text-sky-400 font-bold'>
+                  {weather.temperature_2m}°C
+                  </p>
+                <p className='text-xs text-slate-300 '>
+                 Feels like {weather.apparent_temperature}°C
+                </p>
+                <p className='text-xs text-slate-400 pt-1'>
+                  Humidity: {weather.relative_humidity_2m}%
+                  </p>
+                <p className='text-xs text-slate-400'>
+                  Wind: {weather.wind_speed_10m} km/h
+                  </p>
+              </div>
+              <div className='bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1'>
+                <p className='text-xs text-slate-400 uppercase tracking-wider'>
+                  Air Quality Index AQI</p>
+
+                <p className={`text-3xl font-bold ${aqiInfo.textColor}`}>
+                  {aqi.us_aqi ?? "N/A"}</p>
+
+                <span className={`inline-block text-xs font-medium px-2.5 py-0.5 rounded-full border ${aqiInfo.badgetStyle}`}>
+                  {aqiInfo.label}
+                </span>
+                <p className='text-xs text-slate-400'>
+                  PM2.5: {aqi.pm2_5} µg/m³</p>
+              </div>
+          </div>)}
+          {activeTab==="aqi" && (
+            <div className='space-y-3 text-left'>
+              <div className='bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-center justify-between'>
+                <p className='text-xs text-slate-400 uppercase tracking-wider'>
+                  Overall US AQI</p>
+
+                <p className={`text-2xl font-bold ${aqiInfo.textColor}`}>
+                  {aqi.us_aqi ?? "N/A"}</p>
+
+                <span className={`text-xs font-medium px-3 py-1 rounded-full border ${aqiInfo.badgetStyle}`}>
+                  {aqiInfo.label}
+                </span>
+              </div>
+              <div className='grid grid-cols-2 gap-3'>
+                <div className='bg-slate-950 border border-slate-800 rounded-xl p-3.5'>
+                  <p className='text-xs text-slate-400'>PM2.5 (Fine Smoke)</p>
+                  <p className='text-lg text-slate-100 font-bold mt-1'>{aqi.pm2_5 ?? "N/A"}{" "}</p>
+                  <p className='text-xs text-slate-400 font-normal' >µg/m³</p>
+                </div>
+                <div className='bg-slate-950 border border-slate-800 rounded-xl p-3.5'>
+                  <p className='text-xs text-slate-400'>PM10 (Coarse dust)</p>
+                  <p className='text-lg text-slate-100 font-bold mt-1'>{aqi.pm10 ?? "N/A"}{" "}</p>
+                  <p className='text-xs text-slate-400 font-normal' >µg/m³</p>
+                </div>
+                <div className='bg-slate-950 border border-slate-800 rounded-xl p-3.5'>
+                  <p className='text-xs text-slate-400'>NO₂ (Traffic gas)</p>
+                  <p className='text-lg text-slate-100 font-bold mt-1'>{aqi.nitrogen_dioxide ?? "N/A"}{" "}</p>
+                  <p className='text-xs text-slate-400 font-normal' >µg/m³</p>
+                </div>
+                <div className='bg-slate-950 border border-slate-800 rounded-xl p-3.5'>
+                  <p className='text-xs text-slate-400'>O₃ (Ground ozone)</p>
+                  <p className='text-lg text-slate-100 font-bold mt-1'>{aqi.ozone ?? "N/A"}{" "}</p>
+                  <p className='text-xs text-slate-400 font-normal' >µg/m³</p>
+                </div>
+
+              </div>
+             </div> 
+          )}
+
          </div>
         )}
       </div>
